@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -73,6 +73,7 @@ input {
     height: 190px;
     object-fit: cover;
     border-radius: 8px;
+    cursor: pointer;
 }
 
 .card h3 {
@@ -175,7 +176,7 @@ async function api(url, data) {
     const result = await response.json();
 
     if (!response.ok) {
-        throw new Error(result.error || "Request failed");
+        throw new Error(result.error || result.message || "Request failed");
     }
 
     return result;
@@ -251,6 +252,7 @@ function createCard(article) {
         image.alt = "News thumbnail";
         image.loading = "lazy";
         image.onerror = () => image.remove();
+        image.onclick = () => openReader(article);
         card.appendChild(image);
     }
 
@@ -258,6 +260,7 @@ function createCard(article) {
     title.onclick = () => openReader(article);
 
     card.appendChild(title);
+
     card.appendChild(element(
         "p", article.source?.name || "News", "source"
     ));
@@ -266,13 +269,19 @@ function createCard(article) {
         "p", article.publishedAt || "", "date"
     ));
 
-    card.appendChild(element(
+    const description = element(
         "p", article.description || "No description available."
-    ));
+    );
+
+    card.appendChild(description);
 
     const actions = element("div", "", "actions");
+
     const summary = element("div", "", "summary");
     summary.hidden = true;
+
+    const sentimentBox = element("div", "", "summary");
+    sentimentBox.hidden = true;
 
     actions.appendChild(button("Read", () => openReader(article)));
 
@@ -288,6 +297,8 @@ function createCard(article) {
             const data = await api("/api/summarize", article);
             summary.replaceChildren();
 
+            summary.appendChild(element("strong", "Article Summary"));
+
             const list = document.createElement("ul");
 
             data.summary.forEach(point =>
@@ -295,7 +306,11 @@ function createCard(article) {
             );
 
             summary.appendChild(list);
+
+            description.hidden = true;
+
         } catch (error) {
+            description.hidden = false;
             summary.textContent = error.message;
         }
     }));
@@ -307,8 +322,8 @@ function createCard(article) {
                       (article.description || "")
             });
 
-            summary.hidden = false;
-            summary.textContent = "Sentiment: " + data.sentiment;
+            sentimentBox.hidden = false;
+            sentimentBox.textContent = "Sentiment: " + data.sentiment;
 
         } catch (error) {
             alert(error.message);
@@ -317,6 +332,7 @@ function createCard(article) {
 
     card.appendChild(actions);
     card.appendChild(summary);
+    card.appendChild(sentimentBox);
     feed.appendChild(card);
 }
 
