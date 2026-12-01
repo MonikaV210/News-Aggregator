@@ -1,28 +1,44 @@
- News Aggregator
+ Smart News Aggregator
 
-A responsive web application that fetches and displays news articles from multiple sources using NewsAPI.
+A responsive web application for discovering,
+summarizing and saving news from multiple sources.
 
-  Features
+ Features
 - NewsAPI integration
-- Responsive news cards
-- Article images, titles and descriptions
-- Links to original articles
-- Pagination
-- Server-side API requests
-- Secure API key management using environment variables
+- Category-based news filtering
+- Keyword search
+- Infinite scrolling
+- Article reading interface
+- Article summarization
+- Sentiment analysis
+- Bookmarks
+- Reading history
+- MongoDB storage
 
   Technologies Used
-- Python
-- Flask
+- Python and Flask
 - HTML, CSS and JavaScript
+- MongoDB and PyMongo
 - NewsAPI
 
- Setup Instructions
-1. Clone the repository.
-2. Install dependencies using `pip install -r requirements.txt`.
-3. Create a `.env` file and configure your NewsAPI key using the environment variable expected in `app.py`.
-4. Run `python app.py`.
-5. Open `http://127.0.0.1:5000/` in your browser.
+  Setup Instructions
 
-## Architecture
-The Flask backend fetches news articles from NewsAPI. The frontend displays the articles in a responsive card layout.
+1. Clone the repository.
+2. Install dependencies:
+
+   pip install -r requirements.txt
+
+3. Install and start MongoDB.
+4. Create a .env file and add your NewsAPI key:
+
+   NEWS_API_KEY=your_api_key
+
+5. Run the application:
+
+   python app.py
+
+6. Open http://127.0.0.1:5000/
+
+## Security
+API keys are stored in environment variables
+and excluded from GitHub.
