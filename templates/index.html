@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>News Aggregator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+        }
+        header {
+            background: #172554;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        #news {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            padding: 25px;
+        }
+        .card {
+            background: white;
+            padding: 16px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #0002;
+        }
+        .card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .controls {
+            text-align: center;
+            padding: 20px;
+        }
+        a {
+            color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>News Aggregator</h1>
+    <p>Latest news from multiple sources</p>
+</header>
+
+<div id="news"></div>
+
+<div class="controls">
+    <button onclick="changePage(-1)">Previous</button>
+    <span id="page">Page 1</span>
+    <button onclick="changePage(1)">Next</button>
+</div>
+
+<script>
+    let page = 1;
+
+    async function loadNews() {
+        const container = document.getElementById("news");
+        container.textContent = "Loading news...";
+
+        try {
+            const response = await fetch(`/api/news?page=${page}`);
+            const data = await response.json();
+
+            if (!response.ok || !Array.isArray(data.articles)) {
+                throw new Error("Unable to fetch news");
+            }
+
+            container.replaceChildren();
+
+            if (!data.articles.length) {
+                container.textContent = "No articles found.";
+            }
+
+            data.articles.forEach(article => {
+                const card = document.createElement("div");
+                card.className = "card";
+
+                if (article.urlToImage) {
+                    const img = document.createElement("img");
+                    img.src = article.urlToImage;
+                    img.alt = "News image";
+                    img.onerror = () => img.remove();
+                    card.appendChild(img);
+                }
+
+                const title = document.createElement("h3");
+                title.textContent = article.title || "Untitled";
+
+                const source = document.createElement("strong");
+                source.textContent = article.source?.name || "Unknown source";
+
+                const desc = document.createElement("p");
+                desc.textContent = article.description || "No description available.";
+
+                card.append(title, source, desc);
+
+                if (/^https?:\/\//i.test(article.url || "")) {
+                    const link = document.createElement("a");
+                    link.href = article.url;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = "Read full article";
+                    card.appendChild(link);
+                }
+
+                container.appendChild(card);
+            });
+
+            document.getElementById("page").textContent = `Page ${page}`;
+
+        } catch (error) {
+            container.textContent = "Unable to load news. Please try again.";
+        }
+    }
+
+    function changePage(direction) {
+        page = Math.max(1, page + direction);
+        loadNews();
+    }
+
+    loadNews();
+</script>
+
+</body>
+</html>
