@@ -19,18 +19,38 @@ client = MongoClient(
 
 db = client["news_aggregator"]
 
+
 @app.before_request
 def identify_user():
     if "user_id" not in session:
         session["user_id"] = str(uuid.uuid4())
 
+
 @app.route("/")
 def home():
     return render_template("index.html")
 
+
 @app.route("/api/health")
 def health():
     return jsonify({"status": "running"})
+
+
+def normalize_article(article):
+    source = article.get("source") or {}
+
+    return {
+        "title": article.get("title"),
+        "description": article.get("description"),
+        "content": article.get("content"),
+        "url": article.get("url"),
+        "urlToImage": article.get("urlToImage"),
+        "source": {
+            "name": source.get("name") or "News"
+        },
+        "publishedAt": article.get("publishedAt")
+    }
+
 
 @app.route("/api/news")
 def get_news():
@@ -46,7 +66,6 @@ def get_news():
     categories = {
         "tech": "technology",
         "finance": "business",
-        "global": "general",
         "sports": "sports"
     }
 
@@ -61,6 +80,16 @@ def get_news():
         params["q"] = search
         params["sortBy"] = "publishedAt"
         params["language"] = "en"
+
+    elif category == "global":
+        endpoint = "everything"
+        params["q"] = (
+            '"world news" OR "international news" '
+            'OR "global affairs"'
+        )
+        params["sortBy"] = "publishedAt"
+        params["language"] = "en"
+
     else:
         endpoint = "top-headlines"
         params["country"] = "us"
@@ -75,10 +104,20 @@ def get_news():
             timeout=10
         )
 
-        return jsonify(response.json()), response.status_code
+        data = response.json()
 
-    except requests.RequestException:
-        return jsonify({"error": "Unable to fetch news"}), 502
+        if response.ok:
+            data["articles"] = [
+                normalize_article(article)
+                for article in data.get("articles", [])
+            ]
+
+        return jsonify(data), response.status_code
+
+    except (requests.RequestException, ValueError):
+        return jsonify({
+            "error": "Unable to fetch news"
+        }), 502
 
 
 @app.route("/api/summarize", methods=["POST"])
@@ -146,15 +185,12 @@ def save_articles(collection):
             article = request.get_json(silent=True) or {}
 
             if not article.get("url"):
-                return jsonify({"error": "Article URL required"}), 400
+                return jsonify({
+                    "error": "Article URL required"
+                }), 400
 
-            record = {
-                "user_id": user_id,
-                "title": article.get("title"),
-                "url": article.get("url"),
-                "description": article.get("description"),
-                "urlToImage": article.get("urlToImage")
-            }
+            record = normalize_article(article)
+            record["user_id"] = user_id
 
             db[collection].update_one(
                 {
