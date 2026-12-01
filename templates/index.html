@@ -1,140 +1,425 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>News Aggregator</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f1f5f9;
-            margin: 0;
-        }
-        header {
-            background: #172554;
-            color: white;
-            padding: 20px;
-            text-align: center;
-        }
-        #news {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 20px;
-            padding: 25px;
-        }
-        .card {
-            background: white;
-            padding: 16px;
-            border-radius: 10px;
-            box-shadow: 0 2px 8px #0002;
-        }
-        .card img {
-            width: 100%;
-            height: 180px;
-            object-fit: cover;
-            border-radius: 8px;
-        }
-        button {
-            background: #2563eb;
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        .controls {
-            text-align: center;
-            padding: 20px;
-        }
-        a {
-            color: #2563eb;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News Aggregator</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #172033;
+}
+
+header {
+    background: #172554;
+    color: white;
+    text-align: center;
+    padding: 25px;
+}
+
+nav {
+    position: sticky;
+    top: 0;
+    background: white;
+    padding: 15px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    z-index: 10;
+    box-shadow: 0 2px 8px #ddd;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 15px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1e40af;
+}
+
+input {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+#news {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+    padding: 25px;
+}
+
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 3px 10px #ddd;
+}
+
+.card img {
+    width: 100%;
+    height: 190px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.card h3 {
+    cursor: pointer;
+}
+
+.source {
+    color: #2563eb;
+    font-weight: bold;
+}
+
+.date {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.summary {
+    background: #eff6ff;
+    border-radius: 8px;
+    margin-top: 12px;
+    padding: 10px;
+}
+
+dialog {
+    width: 90%;
+    max-width: 650px;
+    border: none;
+    border-radius: 12px;
+    padding: 25px;
+}
+
+dialog::backdrop {
+    background: #0008;
+}
+
+#status {
+    text-align: center;
+    padding: 20px;
+}
+</style>
 </head>
+
 <body>
 
 <header>
-    <h1>News Aggregator</h1>
-    <p>Latest news from multiple sources</p>
+    <h1>Smart News Aggregator</h1>
+    <p>Discover, summarize and save your news</p>
 </header>
 
-<div id="news"></div>
+<nav>
+    <button onclick="selectCategory('general')">All</button>
+    <button onclick="selectCategory('tech')">Tech</button>
+    <button onclick="selectCategory('finance')">Finance</button>
+    <button onclick="selectCategory('global')">Global</button>
+    <button onclick="selectCategory('sports')">Sports</button>
+    <button onclick="showSaved('bookmarks')">Bookmarks</button>
+    <button onclick="showSaved('history')">History</button>
 
-<div class="controls">
-    <button onclick="changePage(-1)">Previous</button>
-    <span id="page">Page 1</span>
-    <button onclick="changePage(1)">Next</button>
-</div>
+    <input id="search" placeholder="Search news">
+    <button onclick="searchNews()">Search</button>
+</nav>
+
+<main id="news"></main>
+<div id="status"></div>
+
+<dialog id="reader">
+    <div id="readerContent"></div>
+    <br>
+    <button onclick="document.getElementById('reader').close()">
+        Close
+    </button>
+</dialog>
 
 <script>
-    let page = 1;
+let page = 1;
+let category = "general";
+let query = "";
+let loading = false;
+let finished = false;
+let savedMode = false;
+let generation = 0;
 
-    async function loadNews() {
-        const container = document.getElementById("news");
-        container.textContent = "Loading news...";
+const feed = document.getElementById("news");
+const status = document.getElementById("status");
+
+async function api(url, data) {
+    const options = data === undefined ? {} : {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(data)
+    };
+
+    const response = await fetch(url, options);
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Request failed");
+    }
+
+    return result;
+}
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    node.textContent = text || "";
+    if (className) node.className = className;
+    return node;
+}
+
+function button(text, action) {
+    const b = element("button", text);
+    b.onclick = action;
+    return b;
+}
+
+function safeUrl(value) {
+    try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol)
+            ? url.href : "";
+    } catch {
+        return "";
+    }
+}
+
+async function loadNews() {
+    if (loading || finished || savedMode) return;
+
+    const current = generation;
+    loading = true;
+    status.textContent = "Loading news...";
+
+    try {
+        const params = new URLSearchParams({
+            page: page,
+            category: category,
+            q: query
+        });
+
+        const data = await api("/api/news?" + params);
+
+        if (current !== generation) return;
+
+        const articles = data.articles || [];
+
+        articles.forEach(createCard);
+
+        finished = articles.length < 10;
+        page++;
+
+        status.textContent = finished
+            ? "No more articles"
+            : "Scroll down for more news";
+
+    } catch (error) {
+        if (current === generation) {
+            status.textContent = error.message;
+        }
+    } finally {
+        if (current === generation) loading = false;
+    }
+}
+
+function createCard(article) {
+    const card = element("article", "", "card");
+
+    if (safeUrl(article.urlToImage)) {
+        const image = document.createElement("img");
+        image.src = safeUrl(article.urlToImage);
+        image.alt = "News thumbnail";
+        image.loading = "lazy";
+        image.onerror = () => image.remove();
+        card.appendChild(image);
+    }
+
+    const title = element("h3", article.title);
+    title.onclick = () => openReader(article);
+
+    card.appendChild(title);
+    card.appendChild(element(
+        "p", article.source?.name || "News", "source"
+    ));
+
+    card.appendChild(element(
+        "p", article.publishedAt || "", "date"
+    ));
+
+    card.appendChild(element(
+        "p", article.description || "No description available."
+    ));
+
+    const actions = element("div", "", "actions");
+    const summary = element("div", "", "summary");
+    summary.hidden = true;
+
+    actions.appendChild(button("Read", () => openReader(article)));
+
+    actions.appendChild(button("Bookmark", () =>
+        saveArticle("bookmarks", article)
+    ));
+
+    actions.appendChild(button("Summarize", async () => {
+        summary.hidden = false;
+        summary.textContent = "Generating summary...";
 
         try {
-            const response = await fetch(`/api/news?page=${page}`);
-            const data = await response.json();
+            const data = await api("/api/summarize", article);
+            summary.replaceChildren();
 
-            if (!response.ok || !Array.isArray(data.articles)) {
-                throw new Error("Unable to fetch news");
-            }
+            const list = document.createElement("ul");
 
-            container.replaceChildren();
+            data.summary.forEach(point =>
+                list.appendChild(element("li", point))
+            );
 
-            if (!data.articles.length) {
-                container.textContent = "No articles found.";
-            }
+            summary.appendChild(list);
+        } catch (error) {
+            summary.textContent = error.message;
+        }
+    }));
 
-            data.articles.forEach(article => {
-                const card = document.createElement("div");
-                card.className = "card";
-
-                if (article.urlToImage) {
-                    const img = document.createElement("img");
-                    img.src = article.urlToImage;
-                    img.alt = "News image";
-                    img.onerror = () => img.remove();
-                    card.appendChild(img);
-                }
-
-                const title = document.createElement("h3");
-                title.textContent = article.title || "Untitled";
-
-                const source = document.createElement("strong");
-                source.textContent = article.source?.name || "Unknown source";
-
-                const desc = document.createElement("p");
-                desc.textContent = article.description || "No description available.";
-
-                card.append(title, source, desc);
-
-                if (/^https?:\/\//i.test(article.url || "")) {
-                    const link = document.createElement("a");
-                    link.href = article.url;
-                    link.target = "_blank";
-                    link.rel = "noopener noreferrer";
-                    link.textContent = "Read full article";
-                    card.appendChild(link);
-                }
-
-                container.appendChild(card);
+    actions.appendChild(button("Sentiment", async () => {
+        try {
+            const data = await api("/api/sentiment", {
+                text: (article.title || "") + " " +
+                      (article.description || "")
             });
 
-            document.getElementById("page").textContent = `Page ${page}`;
+            summary.hidden = false;
+            summary.textContent = "Sentiment: " + data.sentiment;
 
         } catch (error) {
-            container.textContent = "Unable to load news. Please try again.";
+            alert(error.message);
+        }
+    }));
+
+    card.appendChild(actions);
+    card.appendChild(summary);
+    feed.appendChild(card);
+}
+
+async function saveArticle(type, article) {
+    try {
+        await api("/api/" + type, article);
+        alert("Article saved successfully!");
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+function openReader(article) {
+    const content = document.getElementById("readerContent");
+
+    content.replaceChildren(
+        element("h2", article.title),
+        element("p", article.description),
+        element("p", article.content || "Full content unavailable.")
+    );
+
+    if (safeUrl(article.url)) {
+        const link = element("a", "Read full original article");
+        link.href = safeUrl(article.url);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        content.appendChild(link);
+    }
+
+    content.appendChild(element("hr"));
+
+    content.appendChild(button("Add to History", () =>
+        saveArticle("history", article)
+    ));
+
+    content.appendChild(button("Bookmark", () =>
+        saveArticle("bookmarks", article)
+    ));
+
+    document.getElementById("reader").showModal();
+}
+
+function resetFeed() {
+    generation++;
+    page = 1;
+    loading = false;
+    finished = false;
+    savedMode = false;
+    feed.replaceChildren();
+    window.scrollTo(0, 0);
+    loadNews();
+}
+
+function selectCategory(value) {
+    category = value;
+    query = "";
+    document.getElementById("search").value = "";
+    resetFeed();
+}
+
+function searchNews() {
+    query = document.getElementById("search").value.trim();
+    resetFeed();
+}
+
+async function showSaved(type) {
+    generation++;
+    const current = generation;
+    savedMode = true;
+    loading = false;
+    feed.replaceChildren();
+    status.textContent = "Loading...";
+
+    try {
+        const data = await api("/api/" + type);
+
+        if (current !== generation) return;
+
+        data.articles.forEach(createCard);
+
+        status.textContent = data.articles.length
+            ? type.toUpperCase()
+            : "No saved articles yet";
+
+    } catch (error) {
+        if (current === generation) {
+            status.textContent = error.message;
         }
     }
+}
 
-    function changePage(direction) {
-        page = Math.max(1, page + direction);
+window.addEventListener("scroll", () => {
+    if (window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 400) {
         loadNews();
     }
+});
 
-    loadNews();
+document.getElementById("search").addEventListener("keydown", e => {
+    if (e.key === "Enter") searchNews();
+});
+
+loadNews();
 </script>
 
 </body>
